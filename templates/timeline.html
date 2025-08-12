@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline View</title>
+    <link title="timeline-styles" rel="stylesheet" 
+          href="https://cdn.knightlab.com/libs/timeline3/latest/css/timeline.css">
+    <script src="https://cdn.knightlab.com/libs/timeline3/latest/js/timeline.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        #timeline-embed { height: 600px; }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <a href="/" class="text-gray-500 hover:text-gray-700 mr-4">
+                        <i class="fas fa-arrow-left"></i>
+                    </a>
+                    <h1 class="text-2xl font-bold text-gray-900" id="timeline-title">Loading Timeline...</h1>
+                </div>
+                <div class="flex space-x-3">
+                    <button onclick="exportJSON()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">
+                        <i class="fas fa-download mr-2"></i> Export JSON
+                    </button>
+                    <button onclick="shareTimeline()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        <i class="fas fa-share-alt mr-2"></i> Share
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="bg-white border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="grid grid-cols-4 gap-4">
+                <div class="stat-card rounded-lg p-3 text-white">
+                    <div class="text-2xl font-bold" id="total-events">0</div>
+                    <div class="text-sm opacity-90">Total Events</div>
+                </div>
+                <div class="stat-card rounded-lg p-3 text-white">
+                    <div class="text-2xl font-bold" id="time-span">-</div>
+                    <div class="text-sm opacity-90">Time Span</div>
+                </div>
+                <div class="stat-card rounded-lg p-3 text-white">
+                    <div class="text-2xl font-bold" id="earliest-date">-</div>
+                    <div class="text-sm opacity-90">Earliest Date</div>
+                </div>
+                <div class="stat-card rounded-lg p-3 text-white">
+                    <div class="text-2xl font-bold" id="latest-date">-</div>
+                    <div class="text-sm opacity-90">Latest Date</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Timeline Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-4">
+            <div id='timeline-embed'></div>
+        </div>
+        
+        <!-- Events List -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mt-8">
+            <h2 class="text-xl font-semibold mb-4">
+                <i class="fas fa-list text-purple-600 mr-2"></i>
+                All Events
+            </h2>
+            <div id="events-list" class="space-y-3">
+                <!-- Events will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const timelineId = {{ timeline_id }};
+        let timelineData = null;
+        
+        async function loadTimeline() {
+            try {
+                const response = await axios.get(`/api/timeline/${timelineId}`);
+                const data = response.data;
+                timelineData = data.timeline_data;
+                
+                // Update title
+                document.getElementById('timeline-title').textContent = 
+                    timelineData.title.text.headline;
+                
+                // Initialize TimelineJS
+                window.timeline = new TL.Timeline('timeline-embed', timelineData);
+                
+                // Update statistics
+                updateStats();
+                
+                // Load events list
+                loadEventsList();
+                
+            } catch (error) {
+                console.error('Error loading timeline:', error);
+                alert('Error loading timeline');
+            }
+        }
+        
+        function updateStats() {
+            if (!timelineData || !timelineData.events) return;
+            
+            const events = timelineData.events;
+            document.getElementById('total-events').textContent = events.length;
+            
+            // Calculate date range
+            let minYear = Infinity, maxYear = -Infinity;
+            events.forEach(event => {
+                if (event.start_date && event.start_date.year) {
+                    minYear = Math.min(minYear, event.start_date.year);
+                    maxYear = Math.max(maxYear, event.start_date.year);
+                }
+            });
+            
+            if (minYear !== Infinity && maxYear !== -Infinity) {
+                document.getElementById('earliest-date').textContent = minYear;
+                document.getElementById('latest-date').textContent = maxYear;
+                document.getElementById('time-span').textContent = `${maxYear - minYear} years`;
+            }
+        }
+        
+        function loadEventsList() {
+            if (!timelineData || !timelineData.events) return;
+            
+            const listDiv = document.getElementById('events-list');
+            listDiv.innerHTML = timelineData.events.map(event => `
+                <div class="border-l-4 border-purple-500 pl-4 py-2">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-semibold">${event.text.headline}</h4>
+                            <p class="text-sm text-gray-600 mt-1">${event.text.text || ''}</p>
+                        </div>
+                        <span class="text-sm text-gray-500 ml-4">
+                            ${formatDate(event.start_date)}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function formatDate(date) {
+            if (!date) return '';
+            let str = '';
+            if (date.year) str += date.year;
+            if (date.month) str += `-${String(date.month).padStart(2, '0')}`;
+            if (date.day) str += `-${String(date.day).padStart(2, '0')}`;
+            return str;
+        }
+        
+        function exportJSON() {
+            if (!timelineData) return;
+            
+            const dataStr = JSON.stringify(timelineData, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportLink = document.createElement('a');
+            exportLink.setAttribute('href', dataUri);
+            exportLink.setAttribute('download', 'timeline.json');
+            document.body.appendChild(exportLink);
+            exportLink.click();
+            document.body.removeChild(exportLink);
+        }
+        
+        function shareTimeline() {
+            const url = window.location.href;
+            navigator.clipboard.writeText(url);
+            alert('Timeline URL copied to clipboard!');
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', loadTimeline);
+    </script>
+</body>
+</html>

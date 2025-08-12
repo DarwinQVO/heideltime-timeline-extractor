@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline Extraction System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .source-card {
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+        .source-card:hover {
+            transform: translateX(5px);
+            border-left-color: #3b82f6;
+        }
+        .timeline-preview {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <i class="fas fa-timeline text-blue-600 text-2xl mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-900">Timeline Extraction System</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span class="text-sm text-gray-500">Powered by HeidelTime + AI</span>
+                    <button onclick="showHelp()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-question-circle text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Panel: Add Source -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-plus-circle text-green-600 mr-2"></i>
+                        Add Source
+                    </h2>
+                    
+                    <!-- Tabs -->
+                    <div class="border-b mb-4">
+                        <nav class="-mb-px flex space-x-4">
+                            <button onclick="switchTab('url')" class="tab-btn py-2 px-1 border-b-2 border-blue-500 text-blue-600 font-medium text-sm">
+                                <i class="fas fa-link mr-1"></i> URL
+                            </button>
+                            <button onclick="switchTab('text')" class="tab-btn py-2 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                <i class="fas fa-keyboard mr-1"></i> Text
+                            </button>
+                            <button onclick="switchTab('file')" class="tab-btn py-2 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                <i class="fas fa-file-upload mr-1"></i> File
+                            </button>
+                        </nav>
+                    </div>
+                    
+                    <!-- URL Tab -->
+                    <div id="url-tab" class="tab-content active">
+                        <div class="space-y-4">
+                            <input type="url" id="url-input" placeholder="https://example.com/article" 
+                                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button onclick="addUrlSource()" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition">
+                                <i class="fas fa-download mr-2"></i> Fetch & Add
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Text Tab -->
+                    <div id="text-tab" class="tab-content">
+                        <div class="space-y-4">
+                            <input type="text" id="text-title" placeholder="Title" 
+                                   class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <textarea id="text-input" rows="6" placeholder="Paste your text here..." 
+                                      class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                            <button onclick="addTextSource()" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition">
+                                <i class="fas fa-plus mr-2"></i> Add Text
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- File Tab -->
+                    <div id="file-tab" class="tab-content">
+                        <div class="space-y-4">
+                            <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                                <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                                <input type="file" id="file-input" class="hidden" accept=".txt,.md,.pdf">
+                                <label for="file-input" class="cursor-pointer text-blue-600 hover:text-blue-700">
+                                    Choose file or drag here
+                                </label>
+                                <p class="text-xs text-gray-500 mt-2">TXT, MD, PDF up to 10MB</p>
+                            </div>
+                            <button onclick="addFileSource()" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition">
+                                <i class="fas fa-upload mr-2"></i> Upload File
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Extraction Options -->
+                <div class="bg-white rounded-lg shadow-md p-6 mt-6">
+                    <h3 class="text-lg font-semibold mb-4">
+                        <i class="fas fa-cog text-gray-600 mr-2"></i>
+                        Extraction Options
+                    </h3>
+                    <div class="space-y-3">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="use-ai" class="mr-2" checked>
+                            <span class="text-sm">Use AI Enhancement</span>
+                            <i class="fas fa-info-circle text-gray-400 ml-2" title="Enhance timeline with GPT analysis"></i>
+                        </label>
+                        <div>
+                            <label class="text-sm text-gray-600">Document Type</label>
+                            <select id="doc-type" class="w-full mt-1 px-3 py-2 border rounded-lg">
+                                <option value="news">News Article</option>
+                                <option value="narrative">Narrative</option>
+                                <option value="scientific">Scientific Paper</option>
+                                <option value="colloquial">Colloquial Text</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Panel: Sources List -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-lg font-semibold flex items-center">
+                            <i class="fas fa-folder-open text-blue-600 mr-2"></i>
+                            Sources & Timelines
+                        </h2>
+                        <button onclick="refreshSources()" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Sources List -->
+                    <div id="sources-list" class="space-y-4 max-h-96 overflow-y-auto">
+                        <!-- Sources will be loaded here -->
+                        <div class="text-center py-8 text-gray-400">
+                            <i class="fas fa-inbox text-5xl mb-3"></i>
+                            <p>No sources added yet</p>
+                            <p class="text-sm mt-2">Add a URL, text, or file to get started</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Timeline Preview -->
+                <div class="bg-white rounded-lg shadow-md p-6 mt-6">
+                    <h3 class="text-lg font-semibold mb-4">
+                        <i class="fas fa-chart-line text-purple-600 mr-2"></i>
+                        Timeline Preview
+                    </h3>
+                    <div id="timeline-preview" class="timeline-preview rounded-lg p-8 text-white text-center">
+                        <i class="fas fa-timeline text-6xl mb-4 opacity-50"></i>
+                        <p class="text-lg">Select a source and extract timeline</p>
+                        <p class="text-sm opacity-75 mt-2">Temporal expressions will appear here</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Loading Modal -->
+    <div id="loading-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 text-center">
+            <div class="loading-spinner mx-auto mb-4"></div>
+            <p class="text-lg font-semibold">Extracting Timeline...</p>
+            <p class="text-sm text-gray-500 mt-2" id="loading-status">Processing with HeidelTime</p>
+        </div>
+    </div>
+    
+    <!-- Success Modal -->
+    <div id="success-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 text-center max-w-md">
+            <i class="fas fa-check-circle text-5xl text-green-500 mb-4"></i>
+            <p class="text-lg font-semibold mb-2">Timeline Extracted!</p>
+            <p class="text-sm text-gray-600 mb-4" id="success-message"></p>
+            <div class="flex space-x-3 justify-center">
+                <button onclick="closeSuccessModal()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">
+                    Close
+                </button>
+                <button onclick="viewTimeline()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    <i class="fas fa-eye mr-2"></i> View Timeline
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentTimelineId = null;
+        
+        // Tab switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'text-blue-600');
+                btn.classList.add('border-transparent', 'text-gray-500');
+            });
+            
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            event.target.classList.remove('border-transparent', 'text-gray-500');
+            event.target.classList.add('border-blue-500', 'text-blue-600');
+        }
+        
+        // Add URL source
+        async function addUrlSource() {
+            const url = document.getElementById('url-input').value;
+            if (!url) return;
+            
+            showLoading('Fetching content from URL...');
+            
+            try {
+                const response = await axios.post('/api/sources', {
+                    type: 'url',
+                    url: url
+                });
+                
+                document.getElementById('url-input').value = '';
+                await refreshSources();
+                hideLoading();
+                
+                // Auto-extract timeline
+                extractTimeline(response.data.source_id);
+            } catch (error) {
+                hideLoading();
+                alert('Error adding URL: ' + error.message);
+            }
+        }
+        
+        // Add text source
+        async function addTextSource() {
+            const title = document.getElementById('text-title').value;
+            const content = document.getElementById('text-input').value;
+            if (!content) return;
+            
+            try {
+                const response = await axios.post('/api/sources', {
+                    type: 'text',
+                    title: title || 'Untitled',
+                    content: content
+                });
+                
+                document.getElementById('text-title').value = '';
+                document.getElementById('text-input').value = '';
+                await refreshSources();
+                
+                // Auto-extract timeline
+                extractTimeline(response.data.source_id);
+            } catch (error) {
+                alert('Error adding text: ' + error.message);
+            }
+        }
+        
+        // Add file source
+        async function addFileSource() {
+            const fileInput = document.getElementById('file-input');
+            if (!fileInput.files[0]) return;
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('type', 'file');
+            
+            showLoading('Uploading file...');
+            
+            try {
+                const response = await axios.post('/api/sources', formData, {
+                    headers: {'Content-Type': 'multipart/form-data'}
+                });
+                
+                fileInput.value = '';
+                await refreshSources();
+                hideLoading();
+                
+                // Auto-extract timeline
+                extractTimeline(response.data.source_id);
+            } catch (error) {
+                hideLoading();
+                alert('Error uploading file: ' + error.message);
+            }
+        }
+        
+        // Refresh sources list
+        async function refreshSources() {
+            try {
+                const response = await axios.get('/api/sources');
+                const sources = response.data;
+                
+                const listDiv = document.getElementById('sources-list');
+                
+                if (sources.length === 0) {
+                    listDiv.innerHTML = `
+                        <div class="text-center py-8 text-gray-400">
+                            <i class="fas fa-inbox text-5xl mb-3"></i>
+                            <p>No sources added yet</p>
+                            <p class="text-sm mt-2">Add a URL, text, or file to get started</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                listDiv.innerHTML = sources.map(source => `
+                    <div class="source-card bg-gray-50 rounded-lg p-4 cursor-pointer hover:bg-gray-100" 
+                         onclick="selectSource(${source.id})">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center mb-1">
+                                    <i class="fas fa-${getSourceIcon(source.type)} text-gray-600 mr-2"></i>
+                                    <h4 class="font-semibold text-gray-800">${source.title}</h4>
+                                </div>
+                                <p class="text-sm text-gray-500">
+                                    ${source.type.toUpperCase()} • ${new Date(source.created_at).toLocaleDateString()}
+                                </p>
+                                ${source.url ? `<p class="text-xs text-blue-600 mt-1">${source.url}</p>` : ''}
+                            </div>
+                            <div class="flex space-x-2">
+                                ${source.extracted ? 
+                                    '<span class="text-green-500"><i class="fas fa-check-circle"></i></span>' : 
+                                    `<button onclick="event.stopPropagation(); extractTimeline(${source.id})" 
+                                            class="text-blue-600 hover:text-blue-700">
+                                        <i class="fas fa-play-circle"></i>
+                                    </button>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading sources:', error);
+            }
+        }
+        
+        // Extract timeline
+        async function extractTimeline(sourceId) {
+            const useAI = document.getElementById('use-ai').checked;
+            
+            showLoading('Extracting temporal expressions...');
+            if (useAI) {
+                setTimeout(() => {
+                    document.getElementById('loading-status').textContent = 'Enhancing with AI...';
+                }, 2000);
+            }
+            
+            try {
+                const response = await axios.post(`/api/extract/${sourceId}`, {
+                    use_ai: useAI
+                });
+                
+                hideLoading();
+                currentTimelineId = response.data.timeline_id;
+                
+                // Show success
+                document.getElementById('success-message').textContent = 
+                    `Found ${response.data.expressions_count} temporal expressions`;
+                document.getElementById('success-modal').classList.remove('hidden');
+                
+                // Update preview
+                updateTimelinePreview(response.data.timeline_data);
+                
+                // Refresh sources
+                await refreshSources();
+                
+            } catch (error) {
+                hideLoading();
+                alert('Error extracting timeline: ' + error.message);
+            }
+        }
+        
+        // Update timeline preview
+        function updateTimelinePreview(timelineData) {
+            const preview = document.getElementById('timeline-preview');
+            
+            if (!timelineData.events || timelineData.events.length === 0) {
+                preview.innerHTML = `
+                    <i class="fas fa-calendar-times text-6xl mb-4 opacity-50"></i>
+                    <p class="text-lg">No temporal expressions found</p>
+                `;
+                return;
+            }
+            
+            // Show first few events
+            const events = timelineData.events.slice(0, 5);
+            preview.innerHTML = `
+                <h4 class="text-xl font-bold mb-4">${timelineData.title.text.headline}</h4>
+                <div class="space-y-2 text-left">
+                    ${events.map(event => `
+                        <div class="bg-white bg-opacity-20 rounded p-2">
+                            <span class="font-semibold">${formatDate(event.start_date)}</span>
+                            <span class="ml-2">${event.text.headline}</span>
+                        </div>
+                    `).join('')}
+                </div>
+                ${timelineData.events.length > 5 ? 
+                    `<p class="text-sm mt-3 opacity-75">+${timelineData.events.length - 5} more events</p>` : ''}
+            `;
+        }
+        
+        // Format date for display
+        function formatDate(date) {
+            if (!date) return '';
+            let str = '';
+            if (date.year) str += date.year;
+            if (date.month) str += `-${String(date.month).padStart(2, '0')}`;
+            if (date.day) str += `-${String(date.day).padStart(2, '0')}`;
+            return str;
+        }
+        
+        // View full timeline
+        function viewTimeline() {
+            if (currentTimelineId) {
+                window.open(`/view/${currentTimelineId}`, '_blank');
+            }
+        }
+        
+        // Get source icon
+        function getSourceIcon(type) {
+            const icons = {
+                'url': 'link',
+                'text': 'file-alt',
+                'file': 'file'
+            };
+            return icons[type] || 'file';
+        }
+        
+        // Loading modal
+        function showLoading(message) {
+            document.getElementById('loading-status').textContent = message || 'Processing...';
+            document.getElementById('loading-modal').classList.remove('hidden');
+        }
+        
+        function hideLoading() {
+            document.getElementById('loading-modal').classList.add('hidden');
+        }
+        
+        // Success modal
+        function closeSuccessModal() {
+            document.getElementById('success-modal').classList.add('hidden');
+        }
+        
+        // Show help
+        function showHelp() {
+            alert('Timeline Extraction System\n\n' +
+                  '1. Add a source (URL, text, or file)\n' +
+                  '2. System extracts temporal expressions using HeidelTime\n' +
+                  '3. Optional: Enhance with AI for better context\n' +
+                  '4. View interactive timeline with all events\n\n' +
+                  'Supports: News articles, narratives, scientific papers');
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshSources();
+        });
+    </script>
+</body>
+</html>

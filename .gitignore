@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Flask
+instance/
+.webassets-cache
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploads
+uploads/
+timelines/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.local
+
+# HeidelTime output
+timeline_output/
+heideltime_output.json
+heideltime_timeline.html
+heideltime_timeline.json
+
+# Test files
+test_*.txt
+sample_*.txt
+
+# Temporary files
+*.tmp
+temp_*
